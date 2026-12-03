@@ -66,3 +66,32 @@ header.scrolled {
   font-size: 12px; line-height: 16px; letter-spacing: 0.1em; text-transform: uppercase;
   color: #999999; margin-top: 1rem; text-align: center;
 }
+
+/* Image blocks from Gutenberg on project pages (src/lib/project.js): the grid is
+   whatever the editors set in WordPress, drawn in the site's style. */
+.wp-layout { --gap: 20px; font-family: Arial, Helvetica, sans-serif; font-size: 13.93px; line-height: 22.42px; color: #000; }
+.wp-layout figure { margin: 0; }
+.wp-layout img { display: block; width: 100%; height: auto; background: #e8e8e8; }
+.wp-layout figcaption { margin-top: 8px; font-size: 12px; line-height: 18px; color: #75797c; }
+.wp-layout p { margin-bottom: 16px; }
+
+/* Gallery: N equal columns (two at most on phones). "Crop images" gives every
+   picture the same 4:3 frame, like the projects grid. */
+.wp-layout .wp-block-gallery { display: grid; gap: var(--gap); grid-template-columns: repeat(var(--cols-sm, 2), minmax(0, 1fr)); }
+@media (min-width: 768px) { .wp-layout .wp-block-gallery { grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); } }
+.wp-layout .wp-block-gallery ul, .wp-layout .wp-block-gallery li { display: contents; }
+.wp-layout .wp-block-gallery.is-cropped img { aspect-ratio: 4 / 3; object-fit: cover; }
+.wp-layout .wp-block-gallery > figcaption { grid-column: 1 / -1; margin-top: 0; }
+
+/* Columns: the editors' widths side by side on desktop, stacked on phones. */
+.wp-layout .wp-block-columns { display: flex; flex-direction: column; gap: var(--gap); }
+.wp-layout .wp-block-column { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+@media (min-width: 768px) {
+  .wp-layout .wp-block-columns { flex-direction: row; }
+  .wp-layout .wp-block-column { flex: 1 1 0; }
+  .wp-layout .wp-block-column[style*="flex-basis"] { flex-grow: 0; }
+  .wp-layout .wp-block-columns.are-vertically-aligned-center { align-items: center; }
+  .wp-layout .wp-block-columns.are-vertically-aligned-bottom { align-items: flex-end; }
+  .wp-layout .wp-block-column.is-vertically-aligned-center { align-self: center; }
+  .wp-layout .wp-block-column.is-vertically-aligned-bottom { align-self: flex-end; }
+}

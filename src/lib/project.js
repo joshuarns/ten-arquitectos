@@ -1,17 +1,11 @@
-import { galleryLayouts } from '../data/projectLayouts'
-
 // Turns a WordPress post into the structure of a project page
 // (modelled on jsa.com.mx/proyectos/conjunto-juan-de-la-barrera):
 //
 //   meta line   → first paragraph if it is all <em>/<strong>, e.g.
 //                 "Morelia, Michoacán, Mexico — Program: Private Residence — 4,000 m²"
 //   intro       → next 1–2 paragraphs, beside the info accordion
-//   body        → paragraphs and images in content order. Each run of images
-//                 becomes a gallery (layouts cycle as in the reference); a lone
-//                 image becomes a full-width image.
-//
-// While a post has no images yet, the body is split into the reference
-// rhythm with empty image boxes: L1, text, L2, text, L3, text, L4, text, L5, full.
+//   body        → paragraphs and image blocks in content order. Image blocks
+//                 keep the grid the editors built in Gutenberg (see layoutBlock).
 //
 // ACF fields (if created and exposed in REST) override the parsed meta:
 // ubicacion, tipologia, fecha, area, fotografias, creditos.
@@ -45,52 +39,43 @@ function parseMetaLine(el) {
   return meta
 }
 
-function imagesIn(el) {
-  return [...el.querySelectorAll('img')].map((img) => ({
-    src: img.getAttribute('src'),
-    alt: img.getAttribute('alt') || '',
-  }))
+// Gutenberg blocks whose grid comes from the editor: a Gallery (columns, crop,
+// order, captions), Columns holding images (custom widths, stacked images) or
+// a single Image. They are rendered as written, styled by .wp-layout (index.css).
+const LAYOUT_BLOCKS = ['wp-block-gallery', 'wp-block-columns', 'wp-block-image']
+
+function layoutBlock(el) {
+  const isLayout = LAYOUT_BLOCKS.some((c) => el.classList.contains(c)) || (el.tagName === 'FIGURE' && el.querySelector('img'))
+  if (!isLayout || !el.querySelector('img')) return null
+
+  // Plain src only: the anti-bot retry (retryImages.js) works on src, not srcset.
+  for (const img of el.querySelectorAll('img')) {
+    img.removeAttribute('srcset')
+    img.removeAttribute('sizes')
+    img.setAttribute('loading', 'lazy')
+  }
+
+  // Gallery columns: the editor's "columns-N", or Gutenberg's default of up to
+  // three. Phones show at most two.
+  for (const gallery of [el, ...el.querySelectorAll('.wp-block-gallery')].filter((g) => g.classList.contains('wp-block-gallery'))) {
+    const count = gallery.querySelectorAll('img').length
+    const set = [...gallery.classList].map((c) => c.match(/^columns-(\d)$/)?.[1]).find(Boolean)
+    const columns = Number(set) || Math.min(count, 3)
+    gallery.style.setProperty('--cols', columns)
+    gallery.style.setProperty('--cols-sm', Math.min(columns, 2))
+  }
+  return el.outerHTML
 }
 
 function tokenize(html) {
   const body = new DOMParser().parseFromString(html, 'text/html').body
   const tokens = []
   for (const el of body.children) {
-    const images = imagesIn(el)
-    if (images.length && !el.textContent.trim()) {
-      images.forEach((image) => tokens.push({ type: 'image', image }))
-    } else if (el.textContent.trim()) {
-      tokens.push({ type: 'text', el })
-    }
+    const layout = layoutBlock(el)
+    if (layout) tokens.push({ type: 'layout', html: layout })
+    else if (el.textContent.trim()) tokens.push({ type: 'text', el })
   }
   return tokens
-}
-
-function chunkGalleries(images, startLayout) {
-  const sections = []
-  let layout = startLayout
-  let rest = images
-  if (rest.length === 1) return { sections: [{ type: 'full', image: rest[0] }], layout }
-  while (rest.length) {
-    const { slots } = galleryLayouts[layout % galleryLayouts.length]
-    sections.push({ type: 'gallery', layout: layout % galleryLayouts.length, images: rest.slice(0, slots.length) })
-    rest = rest.slice(slots.length)
-    layout++
-  }
-  return { sections, layout }
-}
-
-function placeholderSections(textBlocks) {
-  const groups = Math.min(4, textBlocks.length)
-  const size = Math.ceil(textBlocks.length / Math.max(groups, 1))
-  const sections = []
-  for (let g = 0; g < groups; g++) {
-    sections.push({ type: 'gallery', layout: g, images: [] })
-    sections.push({ type: 'text', blocks: textBlocks.slice(g * size, (g + 1) * size) })
-  }
-  sections.push({ type: 'gallery', layout: groups % galleryLayouts.length, images: [] })
-  sections.push({ type: 'full', image: null })
-  return sections.filter((s) => s.type !== 'text' || s.blocks.length)
 }
 
 function acfValue(acf, ...keys) {
@@ -119,25 +104,12 @@ export function parseProject(html, acf, date) {
   const intro = []
   while (intro.length < 2 && tokens[0]?.type === 'text') intro.push(tokens.shift().el.outerHTML)
 
-  const hasImages = tokens.some((t) => t.type === 'image')
-  let sections
-  if (!hasImages) {
-    sections = placeholderSections(tokens.map((t) => t.el.outerHTML))
-  } else {
-    sections = []
-    let layout = 0
-    for (let i = 0; i < tokens.length; ) {
-      const type = tokens[i].type
-      const run = []
-      while (i < tokens.length && tokens[i].type === type) run.push(tokens[i++])
-      if (type === 'text') {
-        sections.push({ type: 'text', blocks: run.map((t) => t.el.outerHTML) })
-      } else {
-        const chunk = chunkGalleries(run.map((t) => t.image), layout)
-        sections.push(...chunk.sections)
-        layout = chunk.layout
-      }
-    }
+  // Consecutive paragraphs form one text section; each image block its own.
+  const sections = []
+  for (const token of tokens) {
+    if (token.type === 'layout') sections.push({ type: 'layout', html: token.html })
+    else if (sections.at(-1)?.type === 'text') sections.at(-1).blocks.push(token.el.outerHTML)
+    else sections.push({ type: 'text', blocks: [token.el.outerHTML] })
   }
 
   const yearMatch = (meta.fecha || '').match(/(19|20)\d{2}(?!.*(19|20)\d{2})/)

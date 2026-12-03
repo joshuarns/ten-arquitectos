@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Accordion from '../components/project/Accordion'
-import Gallery, { ImageBox } from '../components/project/Gallery'
+import { ImageBox } from '../components/project/Gallery'
 import useProjects from '../hooks/useProjects'
 
 // "Colonia Condesa, Ciudad de México" → two lines, as in the reference.
@@ -31,16 +31,10 @@ function Section({ section }) {
       </section>
     )
   }
-  if (section.type === 'gallery') {
-    return (
-      <section className="px-[6vw] md:px-[5vw] py-[30px] md:py-[47px]">
-        <Gallery layout={section.layout} images={section.images} />
-      </section>
-    )
-  }
+  // An image block from Gutenberg (Gallery, Columns or Image), as the editors built it.
   return (
-    <section>
-      <ImageBox image={section.image} className="w-full h-[320px] md:h-[630px]" />
+    <section className="px-[6vw] md:px-[5vw] py-[30px] md:py-[47px]">
+      <div className="wp-layout" dangerouslySetInnerHTML={{ __html: section.html }} />
     </section>
   )
 }
