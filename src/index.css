@@ -74,6 +74,9 @@ header.scrolled {
 .wp-layout img { display: block; width: 100%; height: auto; background: #e8e8e8; }
 .wp-layout figcaption { margin-top: 8px; font-size: 12px; line-height: 18px; color: #75797c; }
 .wp-layout p { margin-bottom: 16px; }
+/* Groups just hold other blocks; their grid/flex settings live in WordPress
+   CSS that the site does not load, so their children simply stack. */
+.wp-layout .wp-block-group { display: flex; flex-direction: column; gap: var(--gap); }
 
 /* Gallery: N equal columns (two at most on phones). "Crop images" gives every
    picture the same 4:3 frame, like the projects grid. */

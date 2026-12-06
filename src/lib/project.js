@@ -39,14 +39,12 @@ function parseMetaLine(el) {
   return meta
 }
 
-// Gutenberg blocks whose grid comes from the editor: a Gallery (columns, crop,
-// order, captions), Columns holding images (custom widths, stacked images) or
-// a single Image. They are rendered as written, styled by .wp-layout (index.css).
-const LAYOUT_BLOCKS = ['wp-block-gallery', 'wp-block-columns', 'wp-block-image']
-
+// Any top-level block holding images is laid out as the editors built it: a
+// Gallery (columns, crop, order, captions), Columns holding images (custom
+// widths, stacked images), a single Image, or any of these inside a Group.
+// They are rendered as written, styled by .wp-layout (index.css).
 function layoutBlock(el) {
-  const isLayout = LAYOUT_BLOCKS.some((c) => el.classList.contains(c)) || (el.tagName === 'FIGURE' && el.querySelector('img'))
-  if (!isLayout || !el.querySelector('img')) return null
+  if (!el.querySelector('img')) return null
 
   // Plain src only: the anti-bot retry (retryImages.js) works on src, not srcset.
   for (const img of el.querySelectorAll('img')) {
